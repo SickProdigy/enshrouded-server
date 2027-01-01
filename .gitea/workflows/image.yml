@@ -27,6 +27,9 @@ jobs:
             [[ "$version" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
           fi
           image="sickprodigy/enshrouded-server:ci-$RUN_NUMBER_ID"
+          if ! docker buildx inspect server-isolated >/dev/null 2>&1; then
+            docker buildx create --name server-isolated --driver remote docker-container://buildx_buildkit_server-isolated0
+          fi
           docker buildx build --builder server-isolated --platform linux/amd64 --load --build-arg VERSION="$version" -t "$image" .
           bash tests/image.sh "$image"
           echo "LOCAL_IMAGE=$image" >> "$GITHUB_ENV"
