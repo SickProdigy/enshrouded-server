@@ -27,9 +27,16 @@ Smoke tests run without networking or production files. They check startup guard
 
 ## Release automation
 
-Push main to Gitea and configure the GitHub push mirror to include tags. Enable Actions on both forges. Both jobs build and test main. Only a push of a tag like `v1.2.3` publishes the version and `latest`. Run the GitHub workflow manually to test a new mirror without publishing. Create the mirror before tagging. A mirror of existing tags may not trigger workflows.
+Gitea is the source repository. Mirror main and release tags to GitHub. GitHub Actions builds and tests pushes and pull requests with read-only repository access. It needs no registry secrets.
 
-- **Gitea** uses an Ubuntu runner with Python 3, Docker Compose, Buildx and the existing isolated builder. Set the Actions variable `PRIVATE_REGISTRY` to the registry hostname and secret `PRIVATE_REGISTRY_TOKEN` to a dedicated publisher token for sickprodigy with organization read and package write access to the private organization. The workflow verifies organization visibility before pushing to `sickprodigy-private/enshrouded-server`.
-- **GitHub** uses a hosted runner and needs the repository secret `DOCKERHUB_TOKEN` with write access to `sickprodigy/enshrouded-server`. Keep private registry credentials on Gitea.
+Gitea Actions uses the existing isolated BuildKit container. On main, it builds and tests the image, checks that the package organization is private, logs in and reads the existing private `dev` manifest. Keep that development tag available. A manual workflow run builds and tests only.
 
-The two jobs build independently. Verify both registry tags and complete gameplay testing before changing a live stack.
+Configure the Gitea repository variable `PRIVATE_REGISTRY` with the registry hostname and the Actions secret `PRIVATE_REGISTRY_TOKEN` with a dedicated sickprodigy token scoped to `read:organization` and `write:package`. These permissions apply across accessible organizations and packages. Keep the token on Gitea and restrict workflow and tag changes to trusted maintainers.
+
+### Publishing a release
+
+1. After testing, push a new stable tag in the form `v1.2.3` to Gitea. The Gitea workflow publishes the version and `latest` under `sickprodigy-private/enshrouded-server`.
+2. Verify the Gitea publish and mirrored GitHub build succeeded. On the Debian host with the sickprodigy Docker Hub login, run `bash tools/dockerhub.sh --publish v1.2.3` with that same tag. The helper verifies the local tag against origin, builds from the tagged files, runs smoke tests, then pushes the version and `latest` to Docker Hub. Publishing an older tag would move `latest` back.
+3. Verify both registry tags before deploying. These builds run independently. Publishing leaves live stacks unchanged.
+
+Run `bash tools/dockerhub.sh --check` to build and test the current commit locally without publishing.
