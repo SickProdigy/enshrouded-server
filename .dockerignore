@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+/data/
+/server/
+/backups/
+/snapshots/
+/savegame/
+/logs/
+enshrouded_server*.json
+*.zip
+*.tar.gz
+.git
