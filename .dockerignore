@@ -1,5 +1,6 @@
 *
 !Dockerfile
 !scripts/
-!scripts/world-check
-!scripts/steam-health
+scripts/*
+!scripts/settings.py
+!scripts/manager.py

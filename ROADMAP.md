@@ -1,18 +1,19 @@
-# Enshrouded server roadmap
+# Enshrouded Server roadmap
 
-## Goal
+## Independent runtime
 
-Make it easy to host a private world, keep its files accessible on the host and upgrade without losing progress. Publish versioned images on Docker Hub. Download the dedicated server through SteamCMD at runtime. Keep game files, worlds, passwords and deployment settings out of the public repository and image.
+Keep the server lifecycle in this repository. Audit each SteamCMD base digest and both WineHQ package hashes together. Test on a copy of a real server installation before adopting a new Wine version. Keep the previous image digest and a verified world snapshot available for rollback.
 
-## Milestones
+## Release acceptance
 
-1. **Measure the existing server.** Record the Steam build, compatibility layer, CPU model, player count and world size. Measure cold startup, idle and active CPU, peak memory and time to save and stop. Verify a weekly backup restores into an isolated directory.
-2. **Build a minimal runner.** Start with Debian, SteamCMD and Wine. Support configurable UID/GID, explicit host bind mounts, UDP 15637 and graceful shutdown. Document an editable JSON configuration and role passwords. Preserve unknown settings and existing roles on restart. Refuse to silently initialize a new world when an existing one is expected.
-3. **Protect saves.** Support scheduled backups with configurable retention, a separate pre-upgrade snapshot and a restore command. Verify each archive before rotating older copies. Check for updates on startup and defer scheduled updates while occupied or when player status is unknown. Report readiness separately from process health.
-4. **Test and publish.** Test a clean install, imported world, restart, failed download, full disk, role access and restore. Compare Wine and optional NTSync on compatible hosts under the same load. Publish measured results, a sample Compose file, migration instructions and tagged releases through Gitea Actions to Docker Hub.
+1. Verify anonymous SteamCMD installation on empty storage and validate an existing install. Test interrupted downloads and re-run the updater.
+2. Confirm offline game launch with an imported world. Check that the process runs under the selected UID/GID, writes the expected world on shutdown and reloads after container recreation.
+3. Test invitations on an isolated online server. Check public, VIP and admin permissions with real clients. Confirm that an occupied server defers a scheduled update and that the server resumes after the last player leaves and an update is due.
+4. Restore an archive into a separate directory. Verify the expected base, inventory, map and progress. Test insufficient disk space, invalid settings and unreadable mounts.
+5. Compare startup time, idle and active CPU, peak RAM and shutdown latency on the same host, Steam build, save and player load. Evaluate optional NTSync only on compatible hosts. Measure before choosing performance defaults.
 
-## Migration rehearsal
+## Production migration
 
-Keep the existing deployment available until the replacement passes an isolated trial. Use a copy of the saved world and configuration with separate ports and directories. Confirm the expected base, inventory, permissions and persistence after a restart. Never run two writers against one save directory.
+Keep the existing deployment until the replacement passes an isolated trial. Use separate ports and directories. Never point both writers at one world. For cutover, confirm the server is empty, stop it through its stack manager and snapshot the final data. Start the independent image on a fresh copy. Retain existing network aliases, UID/GID, access settings and backup policy. Verify connectivity and a join from outside the host.
 
-For cutover, stop the original server, snapshot the final state and import a fresh copy. Verify a real client can join and reconnect. Keep the previous image reference and untouched snapshot for rollback. Reverting to that snapshot discards subsequent progress, so preserve any newer saves separately first.
+If validation fails, stop the replacement and preserve its saves before returning to the original image and directory. Returning to an old snapshot loses later progress.

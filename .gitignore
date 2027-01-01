@@ -14,3 +14,6 @@ enshrouded_server*.json
 *.ksd
 *.ksd.*
 *.acf
+
+__pycache__/
+*.pyc

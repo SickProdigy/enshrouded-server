@@ -2,9 +2,9 @@ services:
   enshrouded:
     image: ${IMAGE:-sickprodigy/enshrouded-server:dev}
     restart: unless-stopped
-    stop_grace_period: 90s
+    stop_grace_period: 120s
     ports:
-      - "15637:15637/udp"
+      - "${SERVER_QUERYPORT:-15637}:${SERVER_QUERYPORT:-15637}/udp"
     volumes:
       - type: bind
         source: ${DATA_DIR:?Set DATA_DIR to an existing absolute host directory}
@@ -14,10 +14,30 @@ services:
     environment:
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
-      SERVER_NAME: "${SERVER_NAME:-Enshrouded Server}"
+      TZ: "${TZ:-Etc/UTC}"
       REQUIRE_WORLD: "${REQUIRE_WORLD:-true}"
-      UPDATE_CRON: "*/30 * * * *"
-      UPDATE_CHECK_PLAYERS: "true"
-      BACKUP_CRON: "0 4 * * 0"
-      BACKUP_MAX_COUNT: "3"
-      BACKUP_DIR: /opt/enshrouded/backups
+      CONFIG_MODE: "${CONFIG_MODE:-merge}"
+      SERVER_NAME: "${SERVER_NAME:-}"
+      SERVER_SLOT_COUNT: "${SERVER_SLOT_COUNT:-}"
+      SERVER_QUERYPORT: "${SERVER_QUERYPORT:-}"
+      SERVER_TAGS: "${SERVER_TAGS:-}"
+      SERVER_TEXT_CHAT: "${SERVER_TEXT_CHAT:-}"
+      SERVER_VOICE_CHAT: "${SERVER_VOICE_CHAT:-}"
+      SERVER_VOICE_CHAT_MODE: "${SERVER_VOICE_CHAT_MODE:-}"
+      MANAGE_ROLES: "${MANAGE_ROLES:-false}"
+      ADMIN_PASSWORD_FILE: "${ADMIN_PASSWORD_FILE:-}"
+      VIP_PASSWORD_FILE: "${VIP_PASSWORD_FILE:-}"
+      ADMIN_RESERVED_SLOTS: "${ADMIN_RESERVED_SLOTS:-0}"
+      VIP_CAN_PLACE_ALTARS: "${VIP_CAN_PLACE_ALTARS:-true}"
+      PUBLIC_ACCESS: "${PUBLIC_ACCESS:-false}"
+      UPDATE_ENABLED: "${UPDATE_ENABLED:-true}"
+      UPDATE_ON_STARTUP: "${UPDATE_ON_STARTUP:-true}"
+      UPDATE_VALIDATE_FILES: "${UPDATE_VALIDATE_FILES:-false}"
+      UPDATE_CRON: "${UPDATE_CRON-*/30 * * * *}"
+      UPDATE_CHECK_PLAYERS: "${UPDATE_CHECK_PLAYERS:-true}"
+      BACKUP_ENABLED: "${BACKUP_ENABLED:-true}"
+      BACKUP_CRON: "${BACKUP_CRON-0 4 * * 0}"
+      BACKUP_MAX_COUNT: "${BACKUP_MAX_COUNT:-3}"
+      BACKUP_DIR: "${BACKUP_DIR:-/opt/enshrouded/backups}"
+      BACKUP_ON_UPDATE: "${BACKUP_ON_UPDATE:-true}"
+      BACKUP_INCLUDE_CONFIG: "${BACKUP_INCLUDE_CONFIG:-false}"
