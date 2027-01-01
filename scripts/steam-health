@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+import os
+import a2s
+
+a2s.info(("127.0.0.1", int(os.getenv("SERVER_QUERYPORT", "15637"))), timeout=3)

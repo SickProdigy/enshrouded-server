@@ -1,0 +1,60 @@
+name: Build and test Enshrouded for Gitea
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke test
+        shell: bash
+        env:
+          REF: ${{ github.ref }}
+          RUN_NUMBER_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DATA_DIR=/tmp/world docker compose config -q
+          version=dev
+          if [[ "$REF" == refs/tags/* ]]; then
+            version=${REF#refs/tags/}
+            [[ "$version" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          fi
+          image="sickprodigy/enshrouded-server:ci-$RUN_NUMBER_ID"
+          docker buildx build --builder server-isolated --platform linux/amd64 --load --build-arg VERSION="$version" -t "$image" .
+          bash tests/image.sh "$image"
+          echo "LOCAL_IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REGISTRY: ${{ vars.PRIVATE_REGISTRY }}
+          TOKEN: ${{ secrets.PRIVATE_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${REGISTRY:?Set registry hostname}" "${TOKEN:?Missing registry token}"
+          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = "https://" + os.environ["REGISTRY"] + "/api/v1/orgs/sickprodigy-private"
+          req = urllib.request.Request(url, headers={"Authorization": "token " + os.environ["TOKEN"]})
+          with urllib.request.urlopen(req, timeout=15) as response:
+              if json.load(response).get("visibility") != "private":
+                  raise SystemExit("Private package owner required")
+          PY
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$TOKEN" | docker login "$REGISTRY" -u sickprodigy --password-stdin
+          for tag in "$TAG" latest; do
+            target="$REGISTRY/sickprodigy-private/enshrouded-server:$tag"
+            docker tag "$LOCAL_IMAGE" "$target"
+            docker push "$target"
+          done

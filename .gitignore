@@ -10,3 +10,7 @@
 enshrouded_server*.json
 *.zip
 *.tar.gz
+
+*.ksd
+*.ksd.*
+*.acf

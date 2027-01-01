@@ -1,20 +1,35 @@
 # Enshrouded Server
 
-Plan for a public Linux amd64 Docker image that runs the Enshrouded dedicated server. This repository currently contains planning documents only.
+Development image for Linux amd64. This first version extends the [mornedhels server image](https://github.com/mornedhels/enshrouded-server) pinned by digest. It inherits Proton, SteamCMD and the upstream supervisor. The runtime downloads game files on the host bind mount. Performance comparisons and an independent runtime are future work. See [the roadmap](ROADMAP.md).
 
-## Goal
+## Run with Docker Compose or Portainer
 
-Make it easy to host a private world, keep its files accessible on the host and upgrade without losing progress. Publish versioned images on Docker Hub. Download the dedicated server through SteamCMD at runtime. Keep game files, worlds, passwords and deployment settings out of the public repository and image.
+Use [compose.yaml](compose.yaml) with the following environment variables. The default image is `sickprodigy/enshrouded-server:dev`. Set `IMAGE` to override it. This development tag can change.
 
-## Milestones
+1. Create a dedicated host directory and set `DATA_DIR` to its absolute path. Set `PUID` and `PGID` for its owner and choose a `SERVER_NAME`. The directory holds the server install, saves, configuration and backups. Use a disposable copy for testing.
+2. For an **existing world**, copy the stopped server's data so the save is at `$DATA_DIR/server/savegame/world0.ksd`. Keep the original offline and untouched. By default startup requires a nonempty file at that path. This check does not validate its contents. Older saves and custom save paths need separate migration.
+3. For a **new world only**, set `REQUIRE_WORLD=false` on first launch. Once the world has saved, restore `REQUIRE_WORLD=true` and redeploy. Check role passwords in `server/enshrouded_server.json` before exposing UDP 15637. Keep private configuration outside Git.
+4. Deploy the stack. Inspect logs and health, then join with a client to confirm the world and permissions. The health check uses a local Steam query. It cannot verify external connectivity or gameplay.
 
-1. **Measure the existing server.** Record the Steam build, compatibility layer, CPU model, player count and world size. Measure cold startup, idle and active CPU, peak memory and time to save and stop. Verify a weekly backup restores into an isolated directory.
-2. **Build a minimal runner.** Start with Debian, SteamCMD and Wine. Support configurable UID/GID, explicit host bind mounts, UDP 15637 and graceful shutdown. Document an editable JSON configuration and role passwords. Preserve unknown settings and existing roles on restart. Refuse to silently initialize a new world when an existing one is expected.
-3. **Protect saves.** Support scheduled backups with configurable retention, a separate pre-upgrade snapshot and a restore command. Verify each archive before rotating older copies. Check for updates on startup and defer scheduled updates while occupied or when player status is unknown. Report readiness separately from process health.
-4. **Test and publish.** Test a clean install, imported world, restart, failed download, full disk, role access and restore. Compare Wine and optional NTSync on compatible hosts under the same load. Publish measured results, a sample Compose file, migration instructions and tagged releases through Gitea Actions to Docker Hub.
+The example allows 90 seconds for shutdown. Scheduled updates check every 30 minutes and defer while occupied or when player status is unknown. The default backup schedule runs Sundays at 04:00 UTC while running and retains three archives under `$DATA_DIR/backups`. Keep separate off-host copies of saves and settings. Only store managed backup ZIPs in that directory.
 
-## Migration rehearsal
+## Build and test
 
-Keep the existing deployment available until the replacement passes an isolated trial. Use a copy of the saved world and configuration with separate ports and directories. Confirm the expected base, inventory, permissions and persistence after a restart. Never run two writers against one save directory.
+Use a Docker Buildx builder named `server-isolated` on the deployment host.
 
-For cutover, stop the original server, snapshot the final state and import a fresh copy. Verify a real client can join and reconnect. Keep the previous image reference and untouched snapshot for rollback. Reverting to that snapshot discards subsequent progress, so preserve any newer saves separately first.
+```sh
+DATA_DIR=/tmp/world docker compose config -q
+docker buildx build --builder server-isolated --platform linux/amd64 --load -t sickprodigy/enshrouded-server:dev .
+bash tests/image.sh sickprodigy/enshrouded-server:dev
+```
+
+Smoke tests run without networking or production files. They check startup guards and bundled dependencies. A full test still requires a disposable server, client join and restore rehearsal.
+
+## Release automation
+
+Push main to Gitea and configure the GitHub push mirror to include tags. Enable Actions on both forges. Both jobs build and test main. Only a push of a tag like `v1.2.3` publishes the version and `latest`. Run the GitHub workflow manually to test a new mirror without publishing. Create the mirror before tagging. A mirror of existing tags may not trigger workflows.
+
+- **Gitea** uses an Ubuntu runner with Python 3, Docker Compose, Buildx and the existing isolated builder. Set the Actions variable `PRIVATE_REGISTRY` to the registry hostname and secret `PRIVATE_REGISTRY_TOKEN` to a dedicated publisher token for sickprodigy with organization read and package write access to the private organization. The workflow verifies organization visibility before pushing to `sickprodigy-private/enshrouded-server`.
+- **GitHub** uses a hosted runner and needs the repository secret `DOCKERHUB_TOKEN` with write access to `sickprodigy/enshrouded-server`. Keep private registry credentials on Gitea.
+
+The two jobs build independently. Verify both registry tags and complete gameplay testing before changing a live stack.

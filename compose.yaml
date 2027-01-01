@@ -1,0 +1,23 @@
+services:
+  enshrouded:
+    image: ${IMAGE:-sickprodigy/enshrouded-server:dev}
+    restart: unless-stopped
+    stop_grace_period: 90s
+    ports:
+      - "15637:15637/udp"
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:?Set DATA_DIR to an existing absolute host directory}
+        target: /opt/enshrouded
+        bind:
+          create_host_path: false
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      SERVER_NAME: "${SERVER_NAME:-Enshrouded Server}"
+      REQUIRE_WORLD: "${REQUIRE_WORLD:-true}"
+      UPDATE_CRON: "*/30 * * * *"
+      UPDATE_CHECK_PLAYERS: "true"
+      BACKUP_CRON: "0 4 * * 0"
+      BACKUP_MAX_COUNT: "3"
+      BACKUP_DIR: /opt/enshrouded/backups
